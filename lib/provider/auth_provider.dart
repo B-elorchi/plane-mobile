@@ -10,6 +10,7 @@ import 'package:plane/services/dio_service.dart';
 import 'package:plane/startup/dependency_resolver.dart';
 import 'package:plane/utils/custom_toast.dart';
 import 'package:plane/utils/enums.dart';
+import 'package:plane/services/session_auth_service.dart';
 import 'package:plane/services/shared_preference_service.dart';
 
 class AuthProvider extends ChangeNotifier {
@@ -31,7 +32,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       final response = await DioConfig().dioServe(
         hasAuth: false,
-        url: APIs.baseApi + APIs.generateMagicLink,
+        url: APIs.generateMagicLink,
         hasBody: true,
         httpMethod: HttpMethod.post,
         data: {
@@ -56,29 +57,29 @@ class AuthProvider extends ChangeNotifier {
     validateCodeState = StateEnum.loading;
     notifyListeners();
     try {
-      log({"key": key, "token": token}.toString());
-      final response = await DioConfig().dioServe(
-          hasAuth: false,
-          url: APIs.baseApi + APIs.magicValidate,
-          hasBody: true,
-          httpMethod: HttpMethod.post,
-          data: {"key": key, "token": token});
-
-      SharedPrefrenceServices.setTokens(
-          accessToken: response.data["access_token"],
-          refreshToken: response.data["refresh_token"]);
-      // SharedPrefrenceServices.setUserID(response.data["user"]['id']);
+      // The UI passes `magic_<email>` as key (old API contract).
+      final String email = key.startsWith('magic_') ? key.substring(6) : key;
+      String session;
+      try {
+        session = await SessionAuthService.login(
+            APIs.magicSignIn, {'email': email, 'code': token});
+      } on PlaneAuthException catch (e) {
+        // New users are created through the magic sign-up endpoint.
+        if (e.message != 'USER_DOES_NOT_EXIST') rethrow;
+        session = await SessionAuthService.login(
+            APIs.magicSignUp, {'email': email, 'code': token});
+      }
+      await SharedPrefrenceServices.setTokens(
+          accessToken: session, refreshToken: '');
 
       await DependencyResolver.resolve(ref: ref);
       validateCodeState = StateEnum.success;
-      log(response.data.toString());
       notifyListeners();
-    } on DioException catch (error) {
+    } catch (error) {
       log(error.toString());
-      String message = error.response?.data['error'] ?? 'Something went wrong!';
       CustomToast.showToastWithColors(
         context,
-        message,
+        _errorMessage(error),
         toastType: ToastType.failure,
         maxHeight: 100,
       );
@@ -129,30 +130,18 @@ class AuthProvider extends ChangeNotifier {
     signInState = StateEnum.loading;
     notifyListeners();
     try {
-      final response = await DioConfig().dioServe(
-        hasAuth: false,
-        url: APIs.signIn,
-        hasBody: true,
-        httpMethod: HttpMethod.post,
-        data: {
-          'email': email,
-          'password': password,
-          'medium': 'email',
-        },
-      );
-      SharedPrefrenceServices.setTokens(
-          accessToken: response.data["access_token"],
-          refreshToken: response.data["refresh_token"]);
-      // SharedPrefrenceServices.setUserID(response.data["user"]['id']);
+      final session = await SessionAuthService.login(
+          APIs.signIn, {'email': email, 'password': password});
+      await SharedPrefrenceServices.setTokens(
+          accessToken: session, refreshToken: '');
       await DependencyResolver.resolve(ref: ref);
       signInState = StateEnum.success;
       notifyListeners();
-    } on DioException catch (e) {
+    } catch (e) {
       log(e.toString());
       signInState = StateEnum.failed;
       notifyListeners();
-      CustomToast.showToastWithColors(
-          context, e.response!.data['error'].toString(),
+      CustomToast.showToastWithColors(context, _errorMessage(e),
           toastType: ToastType.failure);
     }
   }
@@ -187,21 +176,10 @@ class AuthProvider extends ChangeNotifier {
     signUpState = StateEnum.loading;
     notifyListeners();
     try {
-      final response = await DioConfig().dioServe(
-        hasAuth: false,
-        url: APIs.signUp,
-        hasBody: true,
-        httpMethod: HttpMethod.post,
-        data: {
-          'email': email,
-          'password': password,
-        },
-      );
-      log('signUp response: ${response.data}');
-      SharedPrefrenceServices.setTokens(
-          accessToken: response.data["access_token"],
-          refreshToken: response.data["refresh_token"]);
-      // SharedPrefrenceServices.setUserID(response.data["user"]['id']);
+      final session = await SessionAuthService.login(
+          APIs.signUp, {'email': email, 'password': password});
+      await SharedPrefrenceServices.setTokens(
+          accessToken: session, refreshToken: '');
       await DependencyResolver.resolve(ref: ref);
       signUpState = StateEnum.success;
       notifyListeners();
@@ -209,22 +187,12 @@ class AuthProvider extends ChangeNotifier {
       log(e.toString());
       signUpState = StateEnum.failed;
       notifyListeners();
-      if (e is DioException) {
-        if (context != null) {
-          CustomToast.showToast(
-            context,
-            message: e.error.toString(),
-            toastType: ToastType.failure,
-          );
-        }
-      } else {
-        if (context != null) {
-          CustomToast.showToast(
-            context,
-            message: "Something went wrong, please try again.",
-            toastType: ToastType.failure,
-          );
-        }
+      if (context != null) {
+        CustomToast.showToast(
+          context,
+          message: _errorMessage(e),
+          toastType: ToastType.failure,
+        );
       }
     }
   }
@@ -263,5 +231,13 @@ class AuthProvider extends ChangeNotifier {
       );
       notifyListeners();
     }
+  }
+
+  String _errorMessage(Object error) {
+    if (error is PlaneAuthException) return error.readableMessage;
+    if (error is DioException) {
+      return SessionAuthService.fromDioException(error).readableMessage;
+    }
+    return 'Something went wrong!';
   }
 }

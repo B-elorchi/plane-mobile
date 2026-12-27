@@ -28,6 +28,15 @@ class SharedPrefrenceServices {
   static Map<String, String?> getTokens() {
     Const.accessToken = instance.getString(PlaneKeys.ACCESS_TOKEN);
     Const.refreshToken = instance.getString(PlaneKeys.REFRESH_TOKEN);
+    // Older app versions stored a JWT here; Plane servers no longer accept
+    // it. A session is stored as a cookie string (`name=value`), so drop
+    // legacy tokens and let the user sign in again.
+    if (Const.accessToken != null && !Const.accessToken!.contains('=')) {
+      instance.remove(PlaneKeys.ACCESS_TOKEN);
+      instance.remove(PlaneKeys.REFRESH_TOKEN);
+      Const.accessToken = null;
+      Const.refreshToken = null;
+    }
     return {
       PlaneKeys.ACCESS_TOKEN: Const.accessToken,
       PlaneKeys.REFRESH_TOKEN: Const.refreshToken,
