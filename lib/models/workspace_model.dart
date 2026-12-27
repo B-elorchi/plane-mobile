@@ -12,11 +12,11 @@ class WorkspaceModel {
   });
   factory WorkspaceModel.fromJson(Map<String, dynamic> json) {
     return WorkspaceModel(
-      workspaceName: json['name'],
-      workspaceSlug: json['slug'],
-      workspaceSize: json['organization_size'],
-      workspaceId: json['id'],
-      workspaceLogo: json['logo'] ?? '',
+      workspaceName: json['name'] ?? '',
+      workspaceSlug: json['slug'] ?? '',
+      workspaceSize: json['organization_size'] ?? '',
+      workspaceId: json['id'] ?? '',
+      workspaceLogo: json['logo'] ?? json['logo_url'] ?? '',
       // workspaceUrl: json['url'],
       workspaceUrl: '${Config.webUrl}${json['slug']}',
     );

@@ -14,20 +14,29 @@ class ConfigsModel {
     this.isSmtpConfigured,
   });
 
-  factory ConfigsModel.fromJson(Map<String, dynamic> json) {
+  factory ConfigsModel.fromJson(Map<String, dynamic> response) {
+    // Current Plane servers expose the config at /api/instances/ as
+    // {"instance": {...}, "config": {...}}; the old /api/mobile-configs
+    // endpoint returned a flat object.
+    final Map<String, dynamic> json = response['config'] is Map
+        ? Map<String, dynamic>.from(response['config'])
+        : response;
     return ConfigsModel(
-      googleClientId: json['google_client_id'],
-      googleServerClientId: json['google_server_client_id'],
-      googleIosClientId: json['google_ios_client_id'],
-      reversedGoogleIosClientId: json['reversed_google_ios_client_id'],
-      posthogApiKey: json['posthog_api_key'],
-      posthogHost: json['posthog_host'],
-      magicLogin: json['magic_login'],
-      emailPasswordLogin: json['email_password_login'],
-      hasUnsplashConfigured: json['has_unsplash_configured'],
-      hasOpenaiConfigured: json['has_openai_configured'],
-      fileSizeLimit: json['file_size_limit']?.toDouble(),
-      isSmtpConfigured: json['is_smtp_configured'],
+      googleClientId: json['google_client_id'] ?? '',
+      googleServerClientId: json['google_server_client_id'] ?? '',
+      googleIosClientId: json['google_ios_client_id'] ?? '',
+      reversedGoogleIosClientId: json['reversed_google_ios_client_id'] ?? '',
+      posthogApiKey: json['posthog_api_key'] ?? '',
+      posthogHost: json['posthog_host'] ?? '',
+      magicLogin: json['magic_login'] ?? json['is_magic_login_enabled'] ?? false,
+      emailPasswordLogin: json['email_password_login'] ??
+          json['is_email_password_enabled'] ??
+          false,
+      hasUnsplashConfigured: json['has_unsplash_configured'] ?? false,
+      hasOpenaiConfigured:
+          json['has_openai_configured'] ?? json['has_llm_configured'] ?? false,
+      fileSizeLimit: json['file_size_limit']?.toDouble() ?? 0.0,
+      isSmtpConfigured: json['is_smtp_configured'] ?? false,
     );
   }
 

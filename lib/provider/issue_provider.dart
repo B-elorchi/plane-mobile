@@ -319,7 +319,7 @@ class IssueProvider with ChangeNotifier {
         data: formData,
         options: Options(
           headers: {
-            'Authorization': 'Bearer ${Const.accessToken}',
+            'Cookie': Const.accessToken ?? '',
             'Content-Type': 'multipart/form-data',
           },
         ),

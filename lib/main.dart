@@ -91,11 +91,15 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
           child: Overlay(
             initialEntries: [
               OverlayEntry(builder: (context) {
-                return UpgradeAlert(
-                  child: Const.accessToken == null
-                      ? const OnBoardingScreen()
-                      : const App(),
-                );
+                final Widget home = Const.accessToken == null
+                    ? const OnBoardingScreen()
+                    : const App();
+                // UpgradeAlert compares this build with the store listing of
+                // the official Plane app (com.plane.so). Builds from source can
+                // never match it, so the blocking dialog is opt-in.
+                return dotenv.env['ENABLE_UPGRADE_ALERT'] == 'true'
+                    ? UpgradeAlert(child: home)
+                    : home;
               })
             ],
           ),

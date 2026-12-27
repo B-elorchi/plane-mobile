@@ -21,7 +21,32 @@ class ProfileService {
         hasBody: false,
         httpMethod: HttpMethod.get,
       );
-      return Left(UserProfile.fromMap(response.data));
+      final Map<String, dynamic> user =
+          Map<String, dynamic>.from(response.data);
+      // Current Plane servers moved theme, onboarding state and last
+      // workspace from /users/me/ to /users/me/profile/.
+      try {
+        final profile = await dio.dioServe(
+          hasAuth: true,
+          url: '${APIs.baseApi}${APIs.profile}profile/',
+          hasBody: false,
+          httpMethod: HttpMethod.get,
+        );
+        if (profile.data is Map) {
+          for (final key in const [
+            'theme',
+            'is_onboarded',
+            'onboarding_step',
+            'last_workspace_id',
+            'role',
+          ]) {
+            user[key] ??= profile.data[key];
+          }
+        }
+      } on DioException catch (err) {
+        log('users/me/profile/: ${err.response}');
+      }
+      return Left(UserProfile.fromMap(user));
     } on DioException catch (err) {
       log(err.response.toString());
       return Right(err);

@@ -3,11 +3,17 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 class APIs {
   /// [App based APIs]
   static String baseApi = dotenv.env['BASE_API']!;
-  static String signUp = '$baseApi/api/sign-up/';
-  static String signIn = '$baseApi/api/sign-in/';
-  static String generateMagicLink = '/api/magic-generate/';
+  // Plane authentication is session (cookie) based and lives under /auth/.
+  // The old JWT endpoints (/api/sign-in/, /api/magic-sign-in/, ...) were
+  // removed from the Plane server and return 404 (makeplane/plane-mobile#171).
+  // signIn / signUp / magicSignIn / magicSignUp are paths used with
+  // SessionAuthService.login, which prepends [baseApi].
+  static String signUp = '/auth/sign-up/';
+  static String signIn = '/auth/sign-in/';
+  static String generateMagicLink = '$baseApi/auth/magic-generate/';
   static String googleAuth = '$baseApi/api/social-auth/';
-  static String magicValidate = '/api/magic-sign-in/';
+  static String magicSignIn = '/auth/magic-sign-in/';
+  static String magicSignUp = '/auth/magic-sign-up/';
   static String profile = '/api/users/me/';
   static String listWorkspaceInvitaion =
       '/api/users/me/invitations/workspaces/';
@@ -96,7 +102,7 @@ class APIs {
   static String integrations = "$baseApi/api/integrations/";
   static String wokspaceIntegrations =
       "$baseApi/api/workspaces/\$SLUG/workspace-integrations/";
-  static String sendForgotPassCode = "$baseApi/api/forgot-password/";
+  static String sendForgotPassCode = "$baseApi/auth/forgot-password/";
   static String resetPassword = "$baseApi/api/reset-password/\$UID/\$TOKEN/";
   static String views =
       "$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/views/";
@@ -148,5 +154,5 @@ class APIs {
   static String pendingInvites = '$baseApi/api/workspaces/\$SLUG/invitations/';
   static String retrieveUserRoleOnWorkspace =
       '$baseApi/api/workspaces/\$SLUG/workspace-members/me/';
-  static String configApi = '$baseApi/api/mobile-configs';
+  static String configApi = '$baseApi/api/instances/';
 }
