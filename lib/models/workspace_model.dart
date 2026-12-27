@@ -18,7 +18,7 @@ class WorkspaceModel {
       workspaceId: json['id'] ?? '',
       workspaceLogo: json['logo'] ?? json['logo_url'] ?? '',
       // workspaceUrl: json['url'],
-      workspaceUrl: '${Config.webUrl}${json['slug']}',
+      workspaceUrl: Config.webPath('${json['slug'] ?? ''}'),
     );
   }
   String workspaceName;

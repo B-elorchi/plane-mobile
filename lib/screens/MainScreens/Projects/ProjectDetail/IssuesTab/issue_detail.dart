@@ -160,8 +160,11 @@ class _IssueDetailState extends ConsumerState<IssueDetail> {
     return Scaffold(
       body: EDITOR(
         from: widget.from,
-        url:
-            '${Config.webUrl}m/$workspaceSlug/projects/$projID/issues/${widget.issueId}${widget.isArchive ? '?archive=true' : ''}',
+        // The web app's mobile pages (/m/...) were removed; open the
+        // regular work item page, signed in with the app's session cookie.
+        url: Config.webPath(widget.isArchive
+            ? '$workspaceSlug/projects/$projID/archives/issues/${widget.issueId}'
+            : '$workspaceSlug/projects/$projID/issues/${widget.issueId}'),
         title: widget.appBarTitle,
       ),
     );

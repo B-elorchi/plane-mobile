@@ -36,6 +36,10 @@ class APIs {
   static String favouriteModules =
       '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/user-favorite-modules/';
   static String createProjects = '$baseApi/api/workspaces/\$SLUG/projects/';
+  // Full project list with is_favorite, member_role and members; the plain
+  // /projects/ list only returns a few fields on current servers.
+  static String listProjectDetails =
+      '$baseApi/api/workspaces/\$SLUG/projects/details/';
   static String favouriteProjects =
       '$baseApi/api/workspaces/\$SLUG/user-favorite-projects/';
   static String states =
@@ -72,13 +76,16 @@ class APIs {
       '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/issue-labels/';
   static String projectViews =
       '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/project-views/';
+  // Display properties moved from issue-properties/ to user-properties/.
   static String issueProperties =
-      '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/issue-properties/';
+      '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/user-properties/';
   static String issueDetails =
       '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/issues/\$ISSUEID/';
   static String subIssues =
       '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/issues/\$ISSUEID/sub-issues/';
-  static String joinProject = '$baseApi/api/workspaces/\$SLUG/projects/join/';
+  // Joining projects moved from projects/join/ (POST {project_ids}).
+  static String joinProject =
+      '$baseApi/api/users/me/workspaces/\$SLUG/projects/invitations/';
   static String searchIssues =
       '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/search-issues/';
   static String cycles =
@@ -91,8 +98,10 @@ class APIs {
       '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/cycles/\$CYCLEID/cycle-issues/?order_by=\$ORDERBY&group_by=\$GROUPBY&type=\$TYPE/';
   static String orderByGroupByModuleIssues =
       '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/modules/\$MODULEID/module-issues/?order_by=\$ORDERBY&group_by=\$GROUPBY&type=\$TYPE/';
+  // my-issues/ was removed; workspace issues filtered by assignee/creator/
+  // subscriber replace it. group_by is applied in the app (PlaneCompat).
   static String myIssues =
-      '$baseApi/api/workspaces/\$SLUG/my-issues/?order_by=\$ORDERBY&group_by=\$GROUPBY&type=\$TYPE';
+      '$baseApi/api/workspaces/\$SLUG/issues/?order_by=\$ORDERBY&group_by=\$GROUPBY&type=\$TYPE';
   static String projectIdentifier =
       "$baseApi/api/workspaces/\$SLUG/project-identifiers/?name=\$IDENTIFIER";
   static String activity = '$baseApi/api/users/workspaces/\$SLUG/activities/';

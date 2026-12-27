@@ -13,4 +13,11 @@ class Config {
   static bool? isSmtpConfigured;
   static String? webUrl;
   static String? sentryDsn;
+
+  /// [webUrl] joined with [path], with exactly one slash between them
+  /// (WEB_URL may be configured with or without a trailing slash).
+  static String webPath(String path) {
+    final base = (webUrl ?? '').replaceAll(RegExp(r'/+$'), '');
+    return '$base/${path.replaceAll(RegExp(r'^/+'), '')}';
+  }
 }

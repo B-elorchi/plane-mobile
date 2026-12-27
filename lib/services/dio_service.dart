@@ -42,7 +42,11 @@ class DioConfig {
       headers: requestHeaders,
     );
 
-    dio.options = options;
+    // A client per request: the shared static client used to collect one
+    // more interceptor per call, and every interceptor overwrote the body
+    // of all later requests with its own data.
+    final dio = Dio(options);
+    DioConfig.dio = dio;
     dio.interceptors.add(
         // InterceptorsWrapper(onRequest:
         //     (RequestOptions options, RequestInterceptorHandler handler) async {
