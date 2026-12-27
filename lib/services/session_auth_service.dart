@@ -13,7 +13,9 @@ class PlaneAuthException implements Exception {
 
   /// Turns `USER_DOES_NOT_EXIST` into `User does not exist`.
   String get readableMessage {
-    if (message.isEmpty) return 'Something went wrong!';
+    if (message.isEmpty) {
+      return code != null ? 'Error code $code' : 'Something went wrong!';
+    }
     if (!RegExp(r'^[A-Z0-9_]+$').hasMatch(message)) return message;
     final text = message.replaceAll('_', ' ').toLowerCase();
     return text[0].toUpperCase() + text.substring(1);
@@ -77,7 +79,10 @@ class SessionAuthService {
     final sessionCookies = Map.of(_cookies(response.headers))
       ..removeWhere((name, _) => !name.toLowerCase().contains('session'));
     if (sessionCookies.isEmpty) {
-      throw PlaneAuthException(null, 'No session returned by the server');
+      throw PlaneAuthException(
+          null,
+          'Sign-in returned no session cookie (HTTP ${response.statusCode}, '
+          'redirect: ${location ?? 'none'})');
     }
     return _cookieHeader(sessionCookies);
   }
@@ -87,7 +92,8 @@ class SessionAuthService {
     final data = e.response?.data;
     if (data is Map) {
       return PlaneAuthException(data['error_code']?.toString(),
-          (data['error_message'] ?? data['error'] ?? '').toString());
+          (data['error_message'] ?? data['error'] ?? data['detail'] ?? '')
+              .toString());
     }
     return PlaneAuthException(null, '');
   }

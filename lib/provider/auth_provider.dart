@@ -69,10 +69,7 @@ class AuthProvider extends ChangeNotifier {
         session = await SessionAuthService.login(
             APIs.magicSignUp, {'email': email, 'code': token});
       }
-      await SharedPrefrenceServices.setTokens(
-          accessToken: session, refreshToken: '');
-
-      await DependencyResolver.resolve(ref: ref);
+      await _startSession(session, ref);
       validateCodeState = StateEnum.success;
       notifyListeners();
     } catch (error) {
@@ -132,9 +129,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       final session = await SessionAuthService.login(
           APIs.signIn, {'email': email, 'password': password});
-      await SharedPrefrenceServices.setTokens(
-          accessToken: session, refreshToken: '');
-      await DependencyResolver.resolve(ref: ref);
+      await _startSession(session, ref);
       signInState = StateEnum.success;
       notifyListeners();
     } catch (e) {
@@ -178,9 +173,7 @@ class AuthProvider extends ChangeNotifier {
     try {
       final session = await SessionAuthService.login(
           APIs.signUp, {'email': email, 'password': password});
-      await SharedPrefrenceServices.setTokens(
-          accessToken: session, refreshToken: '');
-      await DependencyResolver.resolve(ref: ref);
+      await _startSession(session, ref);
       signUpState = StateEnum.success;
       notifyListeners();
     } catch (e) {
@@ -233,11 +226,43 @@ class AuthProvider extends ChangeNotifier {
     }
   }
 
+  /// Stores the session and loads the user's data. Failures after a
+  /// successful sign-in are reported as such, so they are not mistaken for
+  /// a wrong password.
+  Future<void> _startSession(String session, WidgetRef ref) async {
+    await SharedPrefrenceServices.setTokens(
+        accessToken: session, refreshToken: '');
+    try {
+      await DependencyResolver.resolve(ref: ref);
+    } catch (e, stack) {
+      log('DependencyResolver failed after sign-in: $e', stackTrace: stack);
+      throw PlaneAuthException(
+          null, 'Signed in, but loading your data failed: ${_describe(e)}');
+    }
+  }
+
   String _errorMessage(Object error) {
     if (error is PlaneAuthException) return error.readableMessage;
-    if (error is DioException) {
-      return SessionAuthService.fromDioException(error).readableMessage;
+    return _describe(error);
+  }
+
+  /// Short, user visible description of any error, so a failed login on a
+  /// device tells us what went wrong instead of a generic message.
+  String _describe(Object error) {
+    String text;
+    if (error is PlaneAuthException) {
+      text = error.readableMessage;
+    } else if (error is DioException) {
+      final status = error.response?.statusCode;
+      final path = error.requestOptions.uri.path;
+      final server = SessionAuthService.fromDioException(error);
+      final detail = server.message.isNotEmpty
+          ? server.readableMessage
+          : (error.response?.data?.toString() ?? error.message ?? error.type.name);
+      text = '${status ?? error.type.name} on $path: $detail';
+    } else {
+      text = error.toString();
     }
-    return 'Something went wrong!';
+    return text.length > 300 ? '${text.substring(0, 300)}...' : text;
   }
 }
