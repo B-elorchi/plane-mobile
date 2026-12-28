@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:plane/Authentication/google_sign_in.dart';
-import 'package:plane/config/const.dart';
 import 'package:plane/provider/activity_provider.dart';
 import 'package:plane/provider/auth_provider.dart';
 import 'package:plane/provider/bottom_nav_provider.dart';
@@ -108,8 +107,8 @@ class ProviderList {
 
     ref.read(workspaceProvider).clear();
     GoogleSignInApi.logout();
-    SharedPrefrenceServices.instance.clear();
-    Const.accessToken = null;
-    Const.userId = null;
+    // Session cookie copied into the web views (editor, pages).
+    ref.read(issueProvider).clearCookies();
+    SharedPrefrenceServices.clearSession();
   }
 }

@@ -1,3 +1,5 @@
+import 'package:plane/config/server_config.dart';
+
 class Config {
   static String? googleClientId;
   static String? googleServerClientId;
@@ -11,7 +13,9 @@ class Config {
   static bool? hasOpenaiConfigured;
   static double? fileSizeLimit;
   static bool? isSmtpConfigured;
-  static String? webUrl;
+  /// Web app address, the same server the user chose (see [ServerConfig]).
+  static String? get webUrl => ServerConfig.url;
+  static set webUrl(String? value) => ServerConfig.url = value;
   static String? sentryDsn;
 
   /// [webUrl] joined with [path], with exactly one slash between them

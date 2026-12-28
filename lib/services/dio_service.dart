@@ -79,9 +79,7 @@ class DioConfig {
                 responseData['detail'].toString().contains(
                     'Authentication credentials were not provided'));
         if (notAuthenticated && Const.accessToken != null) {
-          await SharedPrefrenceServices.instance.clear();
-          Const.accessToken = '';
-          Const.userId = null;
+          await SharedPrefrenceServices.clearSession();
           Navigator.push(Const.globalKey.currentContext!,
               MaterialPageRoute(builder: (ctx) => const OnBoardingScreen()));
         }

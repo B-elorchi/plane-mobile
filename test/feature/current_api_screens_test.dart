@@ -189,11 +189,6 @@ void main() {
     final base = 'http://127.0.0.1:${server.port}';
     dotenv.testLoad(fileInput: 'BASE_API=$base');
     APIs.baseApi = base;
-    APIs.listProjectDetails = '$base/api/workspaces/\$SLUG/projects/details/';
-    APIs.projectMembers =
-        '$base/api/workspaces/\$SLUG/projects/\$PROJECTID/members/';
-    APIs.orderByGroupByTypeIssues =
-        '$base/api/workspaces/\$SLUG/projects/\$PROJECTID/issues/?order_by=\$ORDERBY&group_by=\$GROUPBY&type=\$TYPE';
     Const.accessToken = 'session-id=s';
   });
 

@@ -1,3 +1,4 @@
+import 'package:plane/screens/on_boarding/server_url_screen.dart';
 // ignore_for_file: file_names
 
 import 'package:flutter/material.dart';
@@ -53,6 +54,8 @@ class _SignInSelfHostedState extends ConsumerState<SignInSelfHosted> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         SvgPicture.asset('assets/svg_images/logo.svg'),
+                        const SizedBox(height: 16),
+                        const ServerInfoRow(),
                         const SizedBox(
                           height: 30,
                         ),

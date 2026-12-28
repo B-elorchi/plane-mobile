@@ -1,3 +1,4 @@
+import 'package:plane/screens/on_boarding/server_url_screen.dart';
 // ignore_for_file: use_build_context_synchronously, unused_local_variable
 
 import 'dart:developer';
@@ -77,6 +78,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen>
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           SvgPicture.asset('assets/svg_images/logo.svg'),
+                          const SizedBox(height: 16),
+                          const ServerInfoRow(),
                           const SizedBox(
                             height: 30,
                           ),

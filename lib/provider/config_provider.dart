@@ -5,6 +5,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:plane/config/apis.dart';
 import 'package:plane/config/config_variables.dart';
+import 'package:plane/config/server_config.dart';
 import 'package:plane/models/config_model.dart';
 import 'package:plane/services/dio_service.dart';
 import 'package:plane/utils/enums.dart';
@@ -30,6 +31,8 @@ class ConfigProvider extends StateNotifier<ConfigModel> {
   Ref ref;
 
   Future getConfig() async {
+    // Nothing to load until the user has chosen a server.
+    if (!ServerConfig.isSet) return;
     state.copyWith(
         data: ConfigsModel().empty(), getConfigState: StateEnum.loading);
     try {
@@ -66,6 +69,5 @@ void initializeEnvs(ConfigsModel data) {
   Config.hasOpenaiConfigured = data.hasOpenaiConfigured!;
   Config.fileSizeLimit = data.fileSizeLimit!;
   Config.isSmtpConfigured = data.isSmtpConfigured!;
-  Config.webUrl = dotenv.env['WEB_URL'];
   Config.sentryDsn = dotenv.env['SENTRY_DSN'];
 }

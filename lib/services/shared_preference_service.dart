@@ -1,5 +1,6 @@
 import 'package:plane/config/const.dart';
 import 'package:plane/config/plane_keys.dart';
+import 'package:plane/config/server_config.dart';
 import 'package:plane/utils/constants.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -9,6 +10,19 @@ class SharedPrefrenceServices {
   static late SharedPreferences instance;
   static Future<void> init() async {
     instance = await SharedPreferences.getInstance();
+    ServerConfig.load(instance);
+  }
+
+  /// Signs out locally: removes the session cookie, user and cached settings
+  /// but keeps the chosen server ([ServerConfig.prefKey]).
+  static Future<void> clearSession() async {
+    Const.accessToken = null;
+    Const.refreshToken = null;
+    Const.userId = null;
+    for (final key in instance.getKeys().toList()) {
+      if (key == ServerConfig.prefKey) continue;
+      await instance.remove(key);
+    }
   }
 
   static Future<Map<String, String>> setTokens({
