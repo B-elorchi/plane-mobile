@@ -3,11 +3,17 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 class APIs {
   /// [App based APIs]
   static String baseApi = dotenv.env['BASE_API']!;
-  static String signUp = '$baseApi/api/sign-up/';
-  static String signIn = '$baseApi/api/sign-in/';
-  static String generateMagicLink = '/api/magic-generate/';
+  // Plane authentication is session (cookie) based and lives under /auth/.
+  // The old JWT endpoints (/api/sign-in/, /api/magic-sign-in/, ...) were
+  // removed from the Plane server and return 404 (makeplane/plane-mobile#171).
+  // signIn / signUp / magicSignIn / magicSignUp are paths used with
+  // SessionAuthService.login, which prepends [baseApi].
+  static String signUp = '/auth/sign-up/';
+  static String signIn = '/auth/sign-in/';
+  static String generateMagicLink = '$baseApi/auth/magic-generate/';
   static String googleAuth = '$baseApi/api/social-auth/';
-  static String magicValidate = '/api/magic-sign-in/';
+  static String magicSignIn = '/auth/magic-sign-in/';
+  static String magicSignUp = '/auth/magic-sign-up/';
   static String profile = '/api/users/me/';
   static String listWorkspaceInvitaion =
       '/api/users/me/invitations/workspaces/';
@@ -30,6 +36,10 @@ class APIs {
   static String favouriteModules =
       '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/user-favorite-modules/';
   static String createProjects = '$baseApi/api/workspaces/\$SLUG/projects/';
+  // Full project list with is_favorite, member_role and members; the plain
+  // /projects/ list only returns a few fields on current servers.
+  static String listProjectDetails =
+      '$baseApi/api/workspaces/\$SLUG/projects/details/';
   static String favouriteProjects =
       '$baseApi/api/workspaces/\$SLUG/user-favorite-projects/';
   static String states =
@@ -66,13 +76,16 @@ class APIs {
       '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/issue-labels/';
   static String projectViews =
       '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/project-views/';
+  // Display properties moved from issue-properties/ to user-properties/.
   static String issueProperties =
-      '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/issue-properties/';
+      '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/user-properties/';
   static String issueDetails =
       '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/issues/\$ISSUEID/';
   static String subIssues =
       '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/issues/\$ISSUEID/sub-issues/';
-  static String joinProject = '$baseApi/api/workspaces/\$SLUG/projects/join/';
+  // Joining projects moved from projects/join/ (POST {project_ids}).
+  static String joinProject =
+      '$baseApi/api/users/me/workspaces/\$SLUG/projects/invitations/';
   static String searchIssues =
       '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/search-issues/';
   static String cycles =
@@ -85,8 +98,10 @@ class APIs {
       '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/cycles/\$CYCLEID/cycle-issues/?order_by=\$ORDERBY&group_by=\$GROUPBY&type=\$TYPE/';
   static String orderByGroupByModuleIssues =
       '$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/modules/\$MODULEID/module-issues/?order_by=\$ORDERBY&group_by=\$GROUPBY&type=\$TYPE/';
+  // my-issues/ was removed; workspace issues filtered by assignee/creator/
+  // subscriber replace it. group_by is applied in the app (PlaneCompat).
   static String myIssues =
-      '$baseApi/api/workspaces/\$SLUG/my-issues/?order_by=\$ORDERBY&group_by=\$GROUPBY&type=\$TYPE';
+      '$baseApi/api/workspaces/\$SLUG/issues/?order_by=\$ORDERBY&group_by=\$GROUPBY&type=\$TYPE';
   static String projectIdentifier =
       "$baseApi/api/workspaces/\$SLUG/project-identifiers/?name=\$IDENTIFIER";
   static String activity = '$baseApi/api/users/workspaces/\$SLUG/activities/';
@@ -96,7 +111,7 @@ class APIs {
   static String integrations = "$baseApi/api/integrations/";
   static String wokspaceIntegrations =
       "$baseApi/api/workspaces/\$SLUG/workspace-integrations/";
-  static String sendForgotPassCode = "$baseApi/api/forgot-password/";
+  static String sendForgotPassCode = "$baseApi/auth/forgot-password/";
   static String resetPassword = "$baseApi/api/reset-password/\$UID/\$TOKEN/";
   static String views =
       "$baseApi/api/workspaces/\$SLUG/projects/\$PROJECTID/views/";
@@ -148,5 +163,5 @@ class APIs {
   static String pendingInvites = '$baseApi/api/workspaces/\$SLUG/invitations/';
   static String retrieveUserRoleOnWorkspace =
       '$baseApi/api/workspaces/\$SLUG/workspace-members/me/';
-  static String configApi = '$baseApi/api/mobile-configs';
+  static String configApi = '$baseApi/api/instances/';
 }

@@ -24,7 +24,9 @@ class DioConfig {
     // Passing Headers
     requestHeaders = {
       // 'Accept': 'application/json;charset=UTF-8',
-      if (hasAuth) 'Authorization': 'Bearer ${Const.accessToken}',
+      // Plane authenticates API requests with the session cookie obtained at
+      // login (see SessionAuthService); it is stored in Const.accessToken.
+      if (hasAuth && Const.accessToken != null) 'Cookie': Const.accessToken!,
       'Content-Type': 'application/json',
       'Access-Control-Allow-Origin': '*',
       'Access-Control-Allow-Credentials': 'true',
@@ -40,7 +42,11 @@ class DioConfig {
       headers: requestHeaders,
     );
 
-    dio.options = options;
+    // A client per request: the shared static client used to collect one
+    // more interceptor per call, and every interceptor overwrote the body
+    // of all later requests with its own data.
+    final dio = Dio(options);
+    DioConfig.dio = dio;
     dio.interceptors.add(
         // InterceptorsWrapper(onRequest:
         //     (RequestOptions options, RequestInterceptorHandler handler) async {
@@ -64,7 +70,15 @@ class DioConfig {
         //                 context: Const.globalKey.currentContext!,
         //               ))));
         // }
-        if (error.response?.statusCode == 401) {
+        // Plane's session authentication answers 403 (not 401) when the
+        // session cookie is missing or expired.
+        final responseData = error.response?.data;
+        final bool notAuthenticated = error.response?.statusCode == 401 ||
+            (error.response?.statusCode == 403 &&
+                responseData is Map &&
+                responseData['detail'].toString().contains(
+                    'Authentication credentials were not provided'));
+        if (notAuthenticated && Const.accessToken != null) {
           await SharedPrefrenceServices.instance.clear();
           Const.accessToken = '';
           Const.userId = null;

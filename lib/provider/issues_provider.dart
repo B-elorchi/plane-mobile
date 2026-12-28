@@ -1,3 +1,4 @@
+import 'package:plane/utils/plane_compat.dart';
 import 'dart:developer';
 
 import 'package:dio/dio.dart';
@@ -591,7 +592,8 @@ class IssuesProvider extends ChangeNotifier {
         hasBody: false,
         httpMethod: HttpMethod.get,
       );
-      labels = response.data;
+      labels = response.data is List ? response.data : [];
+      PlaneCompat.rememberLabels(labels);
       labelState = StateEnum.success;
 
       notifyListeners();
@@ -682,13 +684,18 @@ class IssuesProvider extends ChangeNotifier {
         hasBody: false,
         httpMethod: HttpMethod.get,
       );
-      statesData = response.data;
+      // Current servers return a flat list unless ?grouped=true.
+      PlaneCompat.rememberStates(response.data);
+      final Map<String, dynamic> grouped =
+          PlaneCompat.statesByGroup(response.data);
+      statesData = grouped;
       states = {};
-      for (int i = 0; i < response.data.length; i++) {
-        final String state = response.data.keys.elementAt(i);
-        for (int j = 0; j < response.data[state].length; j++) {
-          states[response.data[state][j]['id']] = response.data[state][j];
-          stateIcons[response.data[state][j]['id']] = SvgPicture.asset(
+      for (int i = 0; i < grouped.length; i++) {
+        final String state = grouped.keys.elementAt(i);
+        final List groupStates = grouped[state];
+        for (int j = 0; j < groupStates.length; j++) {
+          states[groupStates[j]['id']] = groupStates[j];
+          stateIcons[groupStates[j]['id']] = SvgPicture.asset(
               state == 'backlog'
                   ? 'assets/svg_images/circle.svg'
                   : state == 'cancelled'
@@ -701,20 +708,20 @@ class IssuesProvider extends ChangeNotifier {
               height: 22,
               width: 22,
               colorFilter: int.tryParse(
-                          "FF${response.data[state][j]['color'].toString().replaceAll('#', '')}",
+                          "FF${groupStates[j]['color'].toString().replaceAll('#', '')}",
                           radix: 16) !=
                       null
                   ? ColorFilter.mode(
                       Color(int.parse(
-                          "FF${response.data[state][j]['color'].toString().replaceAll('#', '')}",
+                          "FF${groupStates[j]['color'].toString().replaceAll('#', '')}",
                           radix: 16)),
                       BlendMode.srcIn)
                   : null);
 
-          if (response.data[state][j]['default'] == true) {
+          if (groupStates[j]['default'] == true) {
             defaultStatedetails[state] = {
-              'name': response.data[state][j]['name'],
-              'icon': stateIcons[response.data[state][j]['id']]
+              'name': groupStates[j]['name'],
+              'icon': stateIcons[groupStates[j]['id']]
             };
           }
         }
@@ -730,8 +737,8 @@ class IssuesProvider extends ChangeNotifier {
       statesState = StateEnum.success;
       notifyListeners();
     } on DioException catch (e) {
-      log(e.response!.statusCode.toString());
-      if (e.response!.statusCode == 403) {
+      log(e.response?.statusCode.toString() ?? e.toString());
+      if (e.response?.statusCode == 403) {
         statesState = StateEnum.restricted;
         notifyListeners();
       } else {
@@ -740,6 +747,9 @@ class IssuesProvider extends ChangeNotifier {
       }
     }
   }
+
+  /// Readable reason of the last failed [createIssue].
+  String? createIssueError;
 
   Future createIssue(
       {required String slug,
@@ -758,30 +768,26 @@ class IssuesProvider extends ChangeNotifier {
           hasBody: true,
           httpMethod: HttpMethod.post,
           data: {
-            "assignees": createIssuedata["members"] == null
+            // Current servers take assignee_ids / label_ids / state_id /
+            // parent_id (assignees/labels are read-only there).
+            "assignee_ids": createIssuedata["members"] == null
                 ? []
                 : (createIssuedata["members"] as Map).keys.toList(),
-            "assignees_list": createIssuedata["members"] == null
-                ? []
-                : (createIssuedata["members"] as Map).keys.toList(),
-            "cycle": null,
-            "description_html": createIssuedata['description_html'] ?? '',
-            "estimate_point": null,
-            "labels": createIssuedata["labels"] == null
-                ? []
-                : (createIssuedata['labels'] as List)
-                    .map((e) => e["id"])
-                    .toList(),
-            "labels_list": createIssuedata["labels"] == null
+            "description_html":
+                (createIssuedata['description_html'] ?? '').toString().isEmpty
+                    ? '<p></p>'
+                    : createIssuedata['description_html'],
+            "label_ids": createIssuedata["labels"] == null
                 ? []
                 : (createIssuedata['labels'] as List)
                     .map((e) => e["id"])
                     .toList(),
             "name": createIssuedata['title'],
-            "priority":
-                createIssuedata['priority']['name'].toString().toLowerCase(),
-            "project": projID,
-            "state": createIssuedata['state'],
+            "priority": (createIssuedata['priority']?['name'] ?? 'none')
+                .toString()
+                .toLowerCase(),
+            if (createIssuedata['state'] != null)
+              "state_id": createIssuedata['state'],
             if (createIssuedata['module'] != null)
               "module": createIssuedata['module'],
             if (createIssuedata['cycle'] != null)
@@ -797,7 +803,8 @@ class IssuesProvider extends ChangeNotifier {
             if (createIssuedata['start_date'] != null)
               "start_date": DateFormat('yyyy-MM-dd')
                   .format(createIssuedata['start_date']),
-            if (createIssueParentId.isNotEmpty) "parent": createIssueParentId
+            if (createIssueParentId.isNotEmpty)
+              "parent_id": createIssueParentId,
           });
       postHogService(
           eventName: 'ISSUE_CREATE',
@@ -806,10 +813,7 @@ class IssuesProvider extends ChangeNotifier {
             'WORKSPACE_SLUG': workspaceProvider.selectedWorkspace.workspaceSlug,
             'WORKSPACE_NAME': workspaceProvider.selectedWorkspace.workspaceName,
             'PROJECT_ID': projID,
-            'PROJECT_NAME': ref
-                .read(ProviderList.projectProvider)
-                .projects
-                .firstWhere((element) => element['id'] == projID)['name'],
+            'PROJECT_NAME': PlaneCompat.projects[projID]?['name'],
             'ISSUE_ID': response.data['id']
           },
           ref: ref);
@@ -854,7 +858,10 @@ class IssuesProvider extends ChangeNotifier {
           issueCategory: IssueCategory.cycleIssues,
         );
       }
-      await ref.read(ProviderList.myIssuesProvider).filterIssues();
+      // Refreshing My Issues must not turn a created issue into an error.
+      ref.read(ProviderList.myIssuesProvider).filterIssues().catchError((e) {
+        log('refresh my issues after create: $e');
+      });
       if (issueCategory == IssueCategory.issues) {
         if (projID ==
             ref.read(ProviderList.projectProvider).currentProject["id"]) {
@@ -869,8 +876,9 @@ class IssuesProvider extends ChangeNotifier {
 
       createIssueState = StateEnum.success;
       notifyListeners();
-    } on DioException catch (e) {
-      log(e.response.toString());
+    } catch (e) {
+      log(e is DioException ? e.response.toString() : e.toString());
+      createIssueError = PlaneCompat.errorMessage(e);
       createIssueState = StateEnum.error;
       notifyListeners();
     }
@@ -945,7 +953,7 @@ class IssuesProvider extends ChangeNotifier {
         hasBody: false,
         httpMethod: HttpMethod.get,
       );
-      members = response.data;
+      members = PlaneCompat.memberList(response.data);
       for (final element in members) {
         if (element["member"]['id'] ==
             ref!.read(ProviderList.profileProvider).userProfile.id) {
@@ -982,7 +990,14 @@ class IssuesProvider extends ChangeNotifier {
         hasBody: false,
         httpMethod: HttpMethod.get,
       );
-      if (response.data.isEmpty) {
+      // user-properties/ returns {display_properties: {...}} (same keys as
+      // the old issue-properties' "properties").
+      if (response.data is Map &&
+          response.data['properties'] == null &&
+          response.data['display_properties'] is Map) {
+        response.data['properties'] = response.data['display_properties'];
+      }
+      if (response.data.isEmpty || response.data['properties'] == null) {
         response = await DioConfig().dioServe(
             hasAuth: true,
             url: APIs.issueProperties
@@ -1143,8 +1158,8 @@ class IssuesProvider extends ChangeNotifier {
 
       issueState = StateEnum.success;
       notifyListeners();
-    } on DioException catch (e) {
-      log(e.message.toString());
+    } catch (e) {
+      log('getIssueProperties: $e');
       issueState = StateEnum.error;
       notifyListeners();
     }
@@ -1162,7 +1177,8 @@ class IssuesProvider extends ChangeNotifier {
       final response = await DioConfig().dioServe(
         hasAuth: true,
         url:
-            ("${APIs.issueProperties}${issueCategory == IssueCategory.cycleIssues ? cyclesProvider.issueProperty['id'] : issueCategory == IssueCategory.moduleIssues ? modulesProvider.issueProperty['id'] : issueProperty['id']}/")
+            // user-properties/ is a single object per user and project.
+            APIs.issueProperties
                 .replaceAll(
                     "\$SLUG",
                     ref!
@@ -1176,7 +1192,7 @@ class IssuesProvider extends ChangeNotifier {
                         .currentProject['id']),
         hasBody: true,
         data: {
-          "properties": {
+          "display_properties": {
             "assignee": properties.assignee,
             "attachment_count": properties.attachmentCount,
             "due_date": properties.dueDate,
@@ -1196,6 +1212,11 @@ class IssuesProvider extends ChangeNotifier {
         httpMethod: HttpMethod.patch,
       );
 
+      if (response.data is Map &&
+          response.data['properties'] == null &&
+          response.data['display_properties'] is Map) {
+        response.data['properties'] = response.data['display_properties'];
+      }
       if (issueCategory == IssueCategory.cycleIssues) {
         cyclesProvider.issueProperty = response.data;
       } else if (issueCategory == IssueCategory.moduleIssues) {
@@ -1506,32 +1527,35 @@ class IssuesProvider extends ChangeNotifier {
 
     dynamic temp;
     try {
-      final response = await DioConfig().dioServe(
-        hasAuth: true,
-        url: url,
-        hasBody: false,
-        httpMethod: HttpMethod.get,
-      );
+      // Current servers paginate issue lists and only accept their own
+      // group_by field names, so fetch the plain list and group it here.
+      await _ensureLookups(slug: slug, projID: projID);
+      final List issueList = await fetchIssueList(url);
+      final dynamic data = issues.groupBY == GroupBY.none
+          ? issueList
+          : PlaneCompat.groupIssues(
+              issueList, Issues.fromGroupBY(issues.groupBY));
+      issuesError = null;
       if (issueCategory == IssueCategory.cycleIssues) {
         issuesList = [];
 
         if (issues.groupBY != GroupBY.none) {
-          temp = response.data;
-          for (final key in response.data.keys) {
-            issuesList.addAll(response.data[key]);
+          temp = data;
+          for (final key in data.keys) {
+            issuesList.addAll(data[key]);
           }
         } else {
-          temp = {'All Issues': response.data};
+          temp = {'All Issues': data};
         }
       } else if (issueCategory == IssueCategory.moduleIssues) {
         issuesList = [];
         if (issues.groupBY != GroupBY.none) {
-          temp = response.data;
-          for (final key in response.data.keys) {
-            issuesList.addAll(response.data[key]);
+          temp = data;
+          for (final key in data.keys) {
+            issuesList.addAll(data[key]);
           }
         } else {
-          temp = {'All Issues': response.data};
+          temp = {'All Issues': data};
         }
       }
 
@@ -1541,16 +1565,16 @@ class IssuesProvider extends ChangeNotifier {
         shrinkStates = [];
         issuesList = [];
         if (issues.groupBY == GroupBY.none) {
-          if (response.data.isNotEmpty) {
+          if (data.isNotEmpty) {
             isISsuesEmpty = false;
           }
-          issuesList = response.data;
+          issuesList = data;
         } else {
-          for (final key in response.data.keys) {
-            if (response.data[key].isNotEmpty) {
+          for (final key in data.keys) {
+            if (data[key].isNotEmpty) {
               isISsuesEmpty = false;
             }
-            issuesList.addAll(response.data[key]);
+            issuesList.addAll(data[key]);
           }
         }
       }
@@ -1560,13 +1584,13 @@ class IssuesProvider extends ChangeNotifier {
       //   isArchivedIssuesEmpty = true;
       //   archivedIssuesList = [];
 
-      //   for (final key in response.data.keys) {
+      //   for (final key in data.keys) {
       //     //  log("KEY=$key");
-      //     if (response.data[key].isNotEmpty) {
+      //     if (data[key].isNotEmpty) {
       //       isArchivedIssuesEmpty = false;
       //     }
 
-      //     archivedIssuesList.addAll(response.data[key]);
+      //     archivedIssuesList.addAll(data[key]);
       //   }
 
       // }
@@ -1578,27 +1602,27 @@ class IssuesProvider extends ChangeNotifier {
 
           if (issues.filters.states.isNotEmpty) {
             for (final element in issues.filters.states) {
-              if (response.data[element] == null) {
+              if (data[element] == null) {
                 groupByResponse[element] = [];
               } else {
-                groupByResponse[element] = response.data[element];
+                groupByResponse[element] = data[element];
               }
             }
           } else {
             for (final element in stateOrdering) {
-              groupByResponse[element] = response.data[element] ?? [];
+              groupByResponse[element] = data[element] ?? [];
             }
           }
           shrinkStates = List.generate(stateOrdering.length, (index) => false);
         } else if (issues.groupBY == GroupBY.none) {
           stateOrdering = ['All Issues'];
-          groupByResponse['All Issues'] = response.data;
+          groupByResponse['All Issues'] = data;
         } else {
           stateOrdering = [];
-          response.data.forEach((key, value) {
+          data.forEach((key, value) {
             stateOrdering.add(key);
           });
-          groupByResponse = response.data;
+          groupByResponse = data;
           shrinkStates = List.generate(stateOrdering.length, (index) => false);
         }
       }
@@ -1611,11 +1635,60 @@ class IssuesProvider extends ChangeNotifier {
       }
       orderByState = StateEnum.success;
       notifyListeners();
-    } on DioException catch (e) {
-      log(e.message.toString());
+    } catch (e) {
+      log('filterIssues: $e');
+      issuesError = PlaneCompat.errorMessage(e);
       orderByState = StateEnum.error;
       notifyListeners();
     }
+  }
+
+  /// Readable reason of the last failed [filterIssues].
+  String? issuesError;
+
+  /// Loads the states and labels used to fill issue details, when they are
+  /// not loaded yet for [projID].
+  Future<void> _ensureLookups(
+      {required String slug, required String projID}) async {
+    bool ofProject(Map item) =>
+        (item['project_id'] ?? item['project'])?.toString() == projID;
+    final futures = <Future>[];
+    if (!PlaneCompat.states.values.any(ofProject)) {
+      futures.add(getStates(slug: slug, projID: projID, showLoading: false));
+    }
+    if (!PlaneCompat.labels.values.any(ofProject)) {
+      futures.add(getLabels(slug: slug, projID: projID));
+    }
+    if (futures.isNotEmpty) {
+      await Future.wait(futures).catchError((e) {
+        log('issue lookups: $e');
+        return [];
+      });
+    }
+  }
+
+  /// Fetches every page of an issue list and returns the issues with the
+  /// legacy keys the issue widgets read (see [PlaneCompat.issue]).
+  static Future<List<Map<String, dynamic>>> fetchIssueList(String url) async {
+    final List<Map<String, dynamic>> result = [];
+    String pageUrl = PlaneCompat.ungroupedIssuesUrl(url);
+    for (int page = 0; page < 20; page++) {
+      final response = await DioConfig().dioServe(
+        hasAuth: true,
+        url: pageUrl,
+        hasBody: false,
+        httpMethod: HttpMethod.get,
+      );
+      result.addAll(PlaneCompat.issueList(response.data));
+      final cursor = PlaneCompat.nextCursor(response.data);
+      if (cursor == null) break;
+      final uri = Uri.parse(pageUrl);
+      pageUrl = uri.replace(queryParameters: {
+        ...uri.queryParameters,
+        'cursor': cursor,
+      }).toString();
+    }
+    return result;
   }
 
   Future joinProject(

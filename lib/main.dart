@@ -13,6 +13,7 @@ import 'package:plane/utils/constants.dart';
 import 'package:plane/utils/global_functions.dart';
 import 'package:posthog_flutter/posthog_flutter.dart';
 import 'package:upgrader/upgrader.dart';
+import 'package:plane/widgets/readable_error_widget.dart';
 import 'app.dart';
 import 'config/const.dart';
 import 'utils/enums.dart';
@@ -35,6 +36,9 @@ void main() async {
   await SharedPrefrenceServices.init();
   SharedPrefrenceServices.getTokens();
   SharedPrefrenceServices.getUserID();
+  // Readable message instead of the red error screen when a widget fails
+  // to build (e.g. a field the server no longer sends).
+  ReadableErrorWidget.install();
   sentryService();
   FlutterError.demangleStackTrace = (StackTrace stack) {
     if (stack is stack_trace.Trace) return stack.vmTrace;
@@ -91,11 +95,15 @@ class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
           child: Overlay(
             initialEntries: [
               OverlayEntry(builder: (context) {
-                return UpgradeAlert(
-                  child: Const.accessToken == null
-                      ? const OnBoardingScreen()
-                      : const App(),
-                );
+                final Widget home = Const.accessToken == null
+                    ? const OnBoardingScreen()
+                    : const App();
+                // UpgradeAlert compares this build with the store listing of
+                // the official Plane app (com.plane.so). Builds from source can
+                // never match it, so the blocking dialog is opt-in.
+                return dotenv.env['ENABLE_UPGRADE_ALERT'] == 'true'
+                    ? UpgradeAlert(child: home)
+                    : home;
               })
             ],
           ),

@@ -1,5 +1,6 @@
 // ignore_for_file: use_build_context_synchronously
 
+import 'package:plane/utils/plane_compat.dart';
 import 'dart:developer';
 import 'package:dartz/dartz.dart';
 import 'package:dio/dio.dart';
@@ -582,6 +583,9 @@ class WorkspaceProvider extends ChangeNotifier {
     ));
     if (response.isLeft()) {
       workspaceMembers = response.fold((l) => l, (r) => []);
+      // Project members only carry user ids on current servers; remember
+      // the users to show their names and avatars.
+      PlaneCompat.rememberMembers(workspaceMembers);
       for (final element in workspaceMembers) {
         if (element["member"]['id'] ==
             ref!.read(ProviderList.profileProvider).userProfile.id) {

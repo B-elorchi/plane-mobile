@@ -70,10 +70,10 @@ class ProfileProvider extends ChangeNotifier {
 
     return response.fold((userProfile) {
       this.userProfile = userProfile;
-      SharedPrefrenceServices.setTheme(userProfile.theme!);
-      SharedPrefrenceServices.setUserID(userProfile.id!);
-      firstName.text = userProfile.firstName!;
-      lastName.text = userProfile.lastName!;
+      SharedPrefrenceServices.setTheme(userProfile.theme ?? {});
+      SharedPrefrenceServices.setUserID(userProfile.id ?? '');
+      firstName.text = userProfile.firstName ?? '';
+      lastName.text = userProfile.lastName ?? '';
       getProfileState = StateEnum.success;
       selectedTimeZone = userProfile.userTimezone.toString();
       TimeZoneManager.findLabelFromTimeZonesList(selectedTimeZone) ??

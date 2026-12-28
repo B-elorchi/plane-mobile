@@ -1,3 +1,4 @@
+import 'package:plane/utils/plane_compat.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -726,18 +727,16 @@ class _IssueCardWidgetState extends ConsumerState<IssueCardWidget> {
                                                       widget.cardIndex]
                                                   ['estimate_point'] !=
                                               null
-                                      ? ref
-                                          .read(ProviderList.estimatesProvider)
-                                          .estimates
-                                          .firstWhere((element) {
-                                          return element['id'] ==
-                                              projectProvider
-                                                  .currentProject['estimate'];
-                                        })['points'].firstWhere((element) {
-                                          return element['key'] ==
-                                              provider.issuesResponse[widget
-                                                  .cardIndex]['estimate_point'];
-                                        })['value']
+                                      ? PlaneCompat.estimateValue(
+                                          ref
+                                              .read(ProviderList
+                                                  .estimatesProvider)
+                                              .estimates,
+                                          projectProvider
+                                              .currentProject['estimate'],
+                                          provider.issuesResponse[
+                                                  widget.cardIndex]
+                                              ['estimate_point'])
                                       : 'Estimate',
                                   type: FontStyle.XSmall,
                                   height: 1,

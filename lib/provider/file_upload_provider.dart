@@ -34,7 +34,7 @@ class FileUploadProvider extends ChangeNotifier {
             onSendProgress: (sent, total) {},
             options: Options(headers: {
               "Content-type": "multipart/form-data",
-              "Authorization": "Bearer $token"
+              "Cookie": token ?? ""
             }))
         .catchError((e) {
       fileUploadState = StateEnum.error;

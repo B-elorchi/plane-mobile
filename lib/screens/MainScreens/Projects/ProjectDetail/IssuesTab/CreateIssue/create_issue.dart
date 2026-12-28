@@ -1,12 +1,12 @@
 // ignore_for_file: use_build_context_synchronously
 
+import 'dart:convert';
 import 'dart:developer';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
-import 'package:loading_indicator/loading_indicator.dart';
 import 'package:plane/bottom_sheets/issues_list_sheet.dart';
 import 'package:plane/bottom_sheets/selectProjectSheet.dart';
 import 'package:plane/bottom_sheets/select_estimate.dart';
@@ -14,16 +14,15 @@ import 'package:plane/bottom_sheets/select_issue_labels.dart';
 import 'package:plane/bottom_sheets/select_priority.dart';
 import 'package:plane/bottom_sheets/select_project_members.dart';
 import 'package:plane/bottom_sheets/select_states.dart';
-import 'package:plane/config/config_variables.dart';
 import 'package:plane/config/const.dart';
 import 'package:plane/mixins/widget_state_mixin.dart';
+import 'package:plane/provider/issues_provider.dart';
 import 'package:plane/provider/provider_list.dart';
 import 'package:plane/provider/theme_provider.dart';
 import 'package:plane/screens/MainScreens/Projects/ProjectDetail/IssuesTab/CreateIssue/selected_label_widget.dart';
 import 'package:plane/utils/color_manager.dart';
 import 'package:plane/utils/constants.dart';
 import 'package:plane/utils/custom_toast.dart';
-import 'package:plane/utils/editor.dart';
 import 'package:plane/utils/enums.dart';
 import 'package:plane/utils/extensions/string_extensions.dart';
 import 'package:plane/widgets/custom_app_bar.dart';
@@ -52,6 +51,50 @@ class CreateIssue extends ConsumerStatefulWidget {
 
 class _CreateIssueState extends ConsumerState<CreateIssue>
     with WidgetStateMixin {
+  /// Plain text description editor. Stores the text and its HTML.
+  Future<void> _editDescription(
+      IssuesProvider issuesProvider, ThemeProvider themeProvider) async {
+    final controller = TextEditingController(
+        text: issuesProvider.createIssuedata['description_text']?.toString());
+    final text = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor:
+            themeProvider.themeManager.primaryBackgroundDefaultColor,
+        title: CustomText('Description',
+            type: FontStyle.H6,
+            color: themeProvider.themeManager.primaryTextColor),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          minLines: 4,
+          maxLines: 12,
+          style: themeProvider.themeManager.textFieldTextStyle,
+          decoration: themeProvider.themeManager.textFieldDecoration,
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, controller.text),
+              child: const Text('Save')),
+        ],
+      ),
+    );
+    if (text == null) return;
+    const escape = HtmlEscape();
+    final paragraphs = text
+        .trim()
+        .split('\n')
+        .map((line) => '<p>${escape.convert(line)}</p>')
+        .join();
+    issuesProvider.createIssuedata['description_text'] = text.trim();
+    issuesProvider.createIssuedata['description_html'] =
+        text.trim().isEmpty ? '' : paragraphs;
+    issuesProvider.setsState();
+  }
+
   Map tempStatesData = {};
   Map tempStates = {};
   List tempStateOrdering = [];
@@ -457,18 +500,8 @@ class _CreateIssueState extends ConsumerState<CreateIssue>
                                             .themeManager.primaryTextColor,
                                       )
                                     : GestureDetector(
-                                        onTap: () {
-                                          Navigator.of(context)
-                                              .push(MaterialPageRoute(
-                                                  builder: (ctx) => EDITOR(
-                                                        fromCreateIssue: true,
-                                                        controller:
-                                                            webviewController,
-                                                        title: 'Description',
-                                                        url:
-                                                            '${Config.webUrl!}m/${ref.read(ProviderList.workspaceProvider).selectedWorkspace.workspaceSlug}/editor?editable=true',
-                                                      )));
-                                        },
+                                        onTap: () => _editDescription(
+                                            issuesProvider, themeProvider),
                                         child: Container(
                                           decoration: BoxDecoration(
                                               border: Border.all(
@@ -510,194 +543,36 @@ class _CreateIssueState extends ConsumerState<CreateIssue>
                                             .createIssuedata['description_html']
                                             .toString()
                                             .isNotEmpty
-                                    ? Container(
-                                        margin: const EdgeInsets.only(top: 5),
-                                        decoration:
-                                            BoxDecoration(
-                                                border: Border.all(
-                                                    color: themeProvider
-                                                        .themeManager
-                                                        .borderSubtle01Color),
-                                                borderRadius:
-                                                    BorderRadius.circular(5)),
-                                        height: descriptionExpanded
-                                            ? descriptionHeight + 48
-                                            : 208,
-                                        child: Column(
-                                          children: [
-                                            SizedBox(
-                                              height: descriptionExpanded
-                                                  ? descriptionHeight
-                                                  : 160,
-                                              child: SizedBox(
-                                                child: Stack(
-                                                  children: [
-                                                    InAppWebView(
-                                                        onWebViewCreated:
-                                                            (controller) {
-                                                          webviewController =
-                                                              controller;
-                                                        },
-                                                        contextMenu:
-                                                            ContextMenu(
-                                                          menuItems: [],
-                                                          options:
-                                                              ContextMenuOptions(
-                                                            hideDefaultSystemContextMenuItems:
-                                                                true,
-                                                          ),
-                                                        ),
-                                                        onLoadStart:
-                                                            (controller, url) =>
-                                                                setState(() {
-                                                                  descriptionHeight =
-                                                                      160;
-                                                                  descriptionExpanded =
-                                                                      false;
-                                                                  descriptionLoading =
-                                                                      true;
-                                                                }),
-                                                        onLoadStop:
-                                                            (controller, url) =>
-                                                                setState(() {
-                                                                  descriptionLoading =
-                                                                      false;
-                                                                }),
-                                                        initialUrlRequest:
-                                                            URLRequest(
-                                                                url: Uri.parse(
-                                                                    '${Config.webUrl!}m/${ref.read(ProviderList.workspaceProvider).selectedWorkspace.workspaceSlug}/editor?editable=false'))),
-                                                    descriptionLoading
-                                                        ? Container(
-                                                            alignment: Alignment
-                                                                .center,
-                                                            color: themeProvider
-                                                                .themeManager
-                                                                .primaryBackgroundDefaultColor,
-                                                            child: SizedBox(
-                                                              width: 30,
-                                                              height: 30,
-                                                              child:
-                                                                  LoadingIndicator(
-                                                                indicatorType:
-                                                                    Indicator
-                                                                        .lineSpinFadeLoader,
-                                                                colors: [
-                                                                  themeProvider
-                                                                      .themeManager
-                                                                      .primaryTextColor
-                                                                ],
-                                                                strokeWidth:
-                                                                    1.0,
-                                                                backgroundColor:
-                                                                    Colors
-                                                                        .transparent,
-                                                              ),
-                                                            ),
-                                                          )
-                                                        : GestureDetector(
-                                                            onTap: () {
-                                                              Navigator.of(context).push(
-                                                                  MaterialPageRoute(
-                                                                      builder: (ctx) =>
-                                                                          EDITOR(
-                                                                            controller:
-                                                                                webviewController,
-                                                                            fromCreateIssue:
-                                                                                true,
-                                                                            title:
-                                                                                'Description',
-                                                                            url:
-                                                                                '${Config.webUrl!}m/${ref.read(ProviderList.workspaceProvider).selectedWorkspace.workspaceSlug}/editor?editable=true',
-                                                                          )));
-                                                            },
-                                                            child: Container(
-                                                                color: Colors
-                                                                    .transparent,
-                                                                width: double
-                                                                    .infinity,
-                                                                height: descriptionExpanded
-                                                                    ? descriptionHeight
-                                                                    : 160),
-                                                          )
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                            GestureDetector(
-                                              onTap: () async {
-                                                if (descriptionLoading) {
-                                                  return;
-                                                }
-                                                await webviewController
-                                                    ?.getContentHeight()
-                                                    .then((value) =>
-                                                        descriptionHeight =
-                                                            (value ??
-                                                                    descriptionHeight)
-                                                                .toDouble());
-                                                setState(() {
-                                                  descriptionExpanded =
-                                                      !descriptionExpanded;
-                                                });
-                                              },
-                                              child: Container(
-                                                height: 45,
-                                                width: double.infinity,
-                                                decoration: BoxDecoration(
-                                                  border: Border(
-                                                    top: BorderSide(
-                                                      width: 1,
-                                                      color: themeProvider
-                                                          .themeManager
-                                                          .borderSubtle01Color,
-                                                    ),
-                                                  ),
-                                                ),
-                                                child: Row(
-                                                  mainAxisAlignment:
-                                                      MainAxisAlignment.center,
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.center,
-                                                  children: [
-                                                    CustomText(
-                                                      descriptionExpanded
-                                                          ? "Collapse"
-                                                          : 'Expand',
-                                                      type: FontStyle.Medium,
-                                                      fontWeight:
-                                                          FontWeightt.Regular,
-                                                      color: themeProvider
-                                                          .themeManager
-                                                          .primaryColour,
-                                                    ),
-
-                                                    const SizedBox(width: 5),
-                                                    //icon
-                                                    Container(
-                                                      margin:
-                                                          const EdgeInsets.only(
-                                                              top: 5),
-                                                      child: Icon(
-                                                        //arrow down icon
-
-                                                        descriptionExpanded
-                                                            ? Icons
-                                                                .keyboard_arrow_up_rounded
-                                                            : Icons
-                                                                .keyboard_arrow_down,
-
-                                                        color: const Color
-                                                            .fromRGBO(
-                                                            63, 118, 255, 1),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ))
+                                    ? GestureDetector(
+                                        // The web app's mobile editor page
+                                        // (/m/<slug>/editor) no longer
+                                        // exists; edit as plain text.
+                                        onTap: () => _editDescription(
+                                            issuesProvider, themeProvider),
+                                        child: Container(
+                                          width: double.infinity,
+                                          margin: const EdgeInsets.only(top: 5),
+                                          padding: const EdgeInsets.all(10),
+                                          decoration: BoxDecoration(
+                                              border: Border.all(
+                                                  color: themeProvider
+                                                      .themeManager
+                                                      .borderSubtle01Color),
+                                              borderRadius:
+                                                  BorderRadius.circular(5)),
+                                          child: CustomText(
+                                            issuesProvider.createIssuedata[
+                                                        'description_text']
+                                                    ?.toString() ??
+                                                '',
+                                            type: FontStyle.Medium,
+                                            maxLines: 8,
+                                            textAlign: TextAlign.left,
+                                            color: themeProvider
+                                                .themeManager.primaryTextColor,
+                                          ),
+                                        ),
+                                      )
                                     : Container(),
 
                                 const SizedBox(height: 10),
@@ -1930,7 +1805,8 @@ class _CreateIssueState extends ConsumerState<CreateIssue>
                             }
                           } else {
                             CustomToast.showToast(baseContext,
-                                message: 'Something went wrong ',
+                                message: issuesProvider.createIssueError ??
+                                    'Something went wrong ',
                                 toastType: ToastType.failure);
                           }
                         },

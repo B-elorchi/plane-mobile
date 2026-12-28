@@ -45,11 +45,12 @@ class WorkspaceModel {
 
   factory WorkspaceModel.fromJson(Map<String, dynamic> json) {
     return WorkspaceModel(
-      lastWorkspaceId: json['last_workspace_id'],
-      lastWorkspaceSlug: json['last_workspace_slug'],
-      fallbackWorkspaceId: json['fallback_workspace_id'],
-      fallbackWorkspaceSlug: json['fallback_workspace_slug'],
-      invites: json['invites'],
+      // The server returns null ids/slugs when the user has no workspace.
+      lastWorkspaceId: json['last_workspace_id']?.toString() ?? '',
+      lastWorkspaceSlug: json['last_workspace_slug'] ?? '',
+      fallbackWorkspaceId: json['fallback_workspace_id']?.toString() ?? '',
+      fallbackWorkspaceSlug: json['fallback_workspace_slug'] ?? '',
+      invites: json['invites'] ?? 0,
     );
   }
   final String lastWorkspaceId;
