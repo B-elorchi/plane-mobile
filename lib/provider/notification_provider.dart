@@ -1,3 +1,4 @@
+import 'package:plane/utils/plane_compat.dart';
 import 'dart:developer';
 
 import 'package:dio/dio.dart';
@@ -76,29 +77,30 @@ class NotificationProvider extends ChangeNotifier {
                 ? '${APIs.notifications.replaceAll('\$SLUG', slug)}?archived=true'
                 : getSnoozed
                     ? '${APIs.notifications.replaceAll('\$SLUG', slug)}?snoozed=true'
-                    : '${APIs.notifications.replaceAll('\$SLUG', slug)}?type=$type',
+                    : '${APIs.notifications.replaceAll('\$SLUG', slug)}?type=${PlaneCompat.notificationType(type)}',
         hasBody: false,
         httpMethod: HttpMethod.get,
       );
+      final notifications = PlaneCompat.notificationList(response.data);
       if (type == 'created') {
-        created = response.data;
+        created = notifications;
       } else if (type == 'assigned') {
-        assigned = response.data;
+        assigned = notifications;
       } else if (type == 'watching') {
-        watching = response.data;
+        watching = notifications;
       }
 
       if (getUnread) {
         // log('getUnread: ${response.data.toString()}');
-        unread = response.data;
+        unread = notifications;
       }
       if (getArchived) {
         // log('getArchived: ${response.data.toString()}');
-        archived = response.data;
+        archived = notifications;
       }
       if (getSnoozed) {
         // log('getSnoozed: ${response.data.toString()}');
-        snoozed = response.data;
+        snoozed = notifications;
       }
       type == 'created'
           ? getCreatedState = StateEnum.success
@@ -137,15 +139,18 @@ class NotificationProvider extends ChangeNotifier {
     try {
       final response = await DioConfig().dioServe(
         hasAuth: true,
-        url: '${APIs.notifications.replaceAll('\$SLUG', slug)}unread',
+        url: '${APIs.notifications.replaceAll('\$SLUG', slug)}unread/',
         hasBody: false,
         httpMethod: HttpMethod.get,
       );
-      getCreatedCount = response.data['created_issues'];
-      getAssignedCount = response.data['my_issues'];
-      getWatchingCount = response.data['watching_issues'];
-
-      totalUnread = getCreatedCount + getAssignedCount + getWatchingCount;
+      // Current servers only return a total unread count.
+      final data = response.data is Map ? response.data : {};
+      getCreatedCount =
+          data['created_issues'] is int ? data['created_issues'] : 0;
+      getAssignedCount = data['my_issues'] is int ? data['my_issues'] : 0;
+      getWatchingCount =
+          data['watching_issues'] is int ? data['watching_issues'] : 0;
+      totalUnread = PlaneCompat.unreadCount(data);
 
       notifyListeners();
     } catch (e) {

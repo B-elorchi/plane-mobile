@@ -1,3 +1,4 @@
+import 'package:plane/utils/plane_compat.dart';
 import 'dart:developer';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:plane/config/const.dart';
 import 'package:plane/kanban/models/inputs.dart';
 import 'package:plane/models/issues.dart';
 import 'package:plane/provider/profile_provider.dart';
+import 'package:plane/provider/issues_provider.dart';
 import 'package:plane/provider/provider_list.dart';
 import 'package:plane/screens/MainScreens/Projects/ProjectDetail/IssuesTab/CreateIssue/create_issue.dart';
 //import 'package:plane/screens/MainScreens/Projects/ProjectDetail/Settings/states_pages.dart';
@@ -105,14 +107,18 @@ class MyIssuesProvider extends ChangeNotifier {
     getMyIssuesState = StateEnum.loading;
     // notifyListeners();
     try {
-      final response = await DioConfig().dioServe(
-        hasAuth: true,
-        url: APIs.myIssues.replaceFirst('\$SLUG', slug),
-        hasBody: false,
-        httpMethod: HttpMethod.get,
-      );
+      // Issues assigned to the current user (my-issues/ was removed).
+      final userId = ref!.read(ProviderList.profileProvider).userProfile.id;
+      final issues = await IssuesProvider.fetchIssueList(APIs.myIssues
+          .replaceFirst('\$SLUG', slug)
+          .replaceAll('\$ORDERBY', '-created_at')
+          .replaceAll('\$GROUPBY', 'none')
+          .replaceAll('\$TYPE', 'all')
+          .replaceAll('&group_by=none', '')
+          .replaceAll('&type=all', '')
+          .replaceAll('?order_by', '?assignees=$userId&order_by'));
       data.clear();
-      data = response.data;
+      data = issues;
       getMyIssuesState = StateEnum.success;
       notifyListeners();
     } catch (e) {
@@ -216,7 +222,8 @@ class MyIssuesProvider extends ChangeNotifier {
         hasBody: false,
         httpMethod: HttpMethod.get,
       );
-      labels = response.data;
+      labels = response.data is List ? response.data : [];
+      PlaneCompat.rememberLabels(labels);
       labelState = StateEnum.success;
 
       notifyListeners();
@@ -227,6 +234,9 @@ class MyIssuesProvider extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  /// Readable reason of the last failed [filterIssues].
+  String? myIssuesError;
 
   Future filterIssues({
     bool created = false,
@@ -368,26 +378,26 @@ class MyIssuesProvider extends ChangeNotifier {
     // dynamic temp;
     log('URL======>: $url');
     try {
-      final response = await DioConfig().dioServe(
-        hasAuth: true,
-        url: url,
-        hasBody: false,
-        httpMethod: HttpMethod.get,
-      );
+      // Current servers paginate issue lists and only accept their own
+      // group_by names, so fetch the plain list and group it here.
+      final List issueList = await IssuesProvider.fetchIssueList(url);
+      final dynamic data = issues.groupBY == GroupBY.none
+          ? issueList
+          : PlaneCompat.groupIssues(issueList, groupBy);
       issuesResponse = [];
       isISsuesEmpty = true;
       shrinkStates = [];
       issuesList = [];
       if (issues.groupBY == GroupBY.none) {
-        issuesResponse = response.data;
+        issuesResponse = data;
         isISsuesEmpty = issuesResponse.isEmpty;
       } else {
-        for (final key in response.data.keys) {
-          if (response.data[key].isNotEmpty) {
+        for (final key in data.keys) {
+          if (data[key].isNotEmpty) {
             isISsuesEmpty = false;
           }
 
-          issuesList.addAll(response.data[key]);
+          issuesList.addAll(data[key]);
         }
       }
 
@@ -396,15 +406,15 @@ class MyIssuesProvider extends ChangeNotifier {
 
       //   if (issues.filters.states.isNotEmpty) {
       //     for (final element in issues.filters.states) {
-      //       if (response.data[element] == null) {
+      //       if (data[element] == null) {
       //         groupByResponse[element] = [];
       //       } else {
-      //         groupByResponse[element] = response.data[element];
+      //         groupByResponse[element] = data[element];
       //       }
       //     }
       //   } else {
       //     for (final element in stateOrdering) {
-      //       groupByResponse[element] = response.data[element] ?? [];
+      //       groupByResponse[element] = data[element] ?? [];
       //     }
       //   }
       //   shrinkStates = List.generate(stateOrdering.length, (index) => false);
@@ -412,12 +422,12 @@ class MyIssuesProvider extends ChangeNotifier {
       stateOrdering = [];
       if (issues.groupBY == GroupBY.none) {
         stateOrdering = ['All Issues'];
-        groupByResponse = {'All Issues': response.data};
+        groupByResponse = {'All Issues': data};
       } else {
-        response.data.forEach((key, value) {
+        data.forEach((key, value) {
           stateOrdering.add(key);
         });
-        groupByResponse = response.data;
+        groupByResponse = data;
       }
 
       shrinkStates = List.generate(stateOrdering.length, (index) => false);
@@ -425,9 +435,9 @@ class MyIssuesProvider extends ChangeNotifier {
 
       myIssuesFilterState = StateEnum.success;
       notifyListeners();
-    } on DioException catch (e) {
-      log('filter myIssue issue error');
-      log(e.message.toString());
+    } catch (e) {
+      log('filter myIssue issue error: $e');
+      myIssuesError = PlaneCompat.errorMessage(e);
       myIssuesFilterState = StateEnum.error;
       notifyListeners();
     }

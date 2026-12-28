@@ -1,5 +1,6 @@
 // ignore_for_file: use_build_context_synchronously
 
+import 'package:plane/utils/plane_compat.dart';
 import 'dart:convert';
 import 'dart:developer';
 import 'dart:io';
@@ -79,7 +80,7 @@ class IssueProvider with ChangeNotifier {
         hasBody: false,
         httpMethod: HttpMethod.get,
       );
-      issueDetails = response.data;
+      issueDetails = PlaneCompat.issue(response.data);
       //log(issueDetails.toString());
       issuesProvider.blockingIssuesIds.clear();
       issuesProvider.blockedByIssuesIds.clear();
@@ -87,48 +88,47 @@ class IssueProvider with ChangeNotifier {
       issuesProvider.blockingIssues.clear();
       issuesProvider.selectedLabels.clear();
 
-      for (int i = 0; i < response.data['blocked_issues'].length; i++) {
+      for (int i = 0; i < issueDetails['blocked_issues'].length; i++) {
         issuesProvider.blockedByIssues.add(
           {
-            'id': response.data['blocked_issues'][i]['blocked_issue_detail']
+            'id': issueDetails['blocked_issues'][i]['blocked_issue_detail']
                 ['id'],
-            'title': response.data['project_detail']['identifier'] +
+            'title': issueDetails['project_detail']['identifier'] +
                 '-' +
-                response.data['blocked_issues'][i]['blocked_issue_detail']
+                issueDetails['blocked_issues'][i]['blocked_issue_detail']
                         ['sequence_id']
                     .toString(),
           },
         );
         issuesProvider.blockedByIssuesIds.add(
-            response.data['blocked_issues'][i]['blocked_issue_detail']['id']);
+            issueDetails['blocked_issues'][i]['blocked_issue_detail']['id']);
       }
-      for (int i = 0; i < response.data['blocker_issues'].length; i++) {
+      for (int i = 0; i < issueDetails['blocker_issues'].length; i++) {
         issuesProvider.blockingIssues.add({
-          'id': response.data['blocker_issues'][i]['blocker_issue_detail']
-              ['id'],
-          'title': response.data['project_detail']['identifier'] +
+          'id': issueDetails['blocker_issues'][i]['blocker_issue_detail']['id'],
+          'title': issueDetails['project_detail']['identifier'] +
               '-' +
-              response.data['blocker_issues'][i]['blocker_issue_detail']
+              issueDetails['blocker_issues'][i]['blocker_issue_detail']
                       ['sequence_id']
                   .toString(),
         });
         issuesProvider.blockingIssuesIds.add(
-            response.data['blocker_issues'][i]['blocker_issue_detail']['id']);
+            issueDetails['blocker_issues'][i]['blocker_issue_detail']['id']);
       }
-      for (int i = 0; i < response.data['label_details'].length; i++) {
+      for (int i = 0; i < issueDetails['label_details'].length; i++) {
         issuesProvider.selectedLabels.add(
           {
-            'id': response.data['label_details'][i]['id'],
-            'name': response.data['label_details'][i]['name'],
-            'color': response.data['label_details'][i]['color'],
+            'id': issueDetails['label_details'][i]['id'],
+            'name': issueDetails['label_details'][i]['name'],
+            'color': issueDetails['label_details'][i]['color'],
           },
         );
       }
 
       issueDetailState = StateEnum.success;
       notifyListeners();
-    } on DioException catch (e) {
-      log(e.error.toString());
+    } catch (e) {
+      log('getIssueDetails: $e');
       issueDetailState = StateEnum.error;
       notifyListeners();
     }
@@ -198,7 +198,6 @@ class IssueProvider with ChangeNotifier {
       required WidgetRef refs,
       BuildContext? buildContext}) async {
     final workspaceProvider = refs.watch(ProviderList.workspaceProvider);
-    final projectProvider = refs.watch(ProviderList.projectProvider);
     try {
       updateIssueState = StateEnum.loading;
       notifyListeners();
@@ -219,8 +218,7 @@ class IssueProvider with ChangeNotifier {
             'WORKSPACE_SLUG': workspaceProvider.selectedWorkspace.workspaceSlug,
             'WORKSPACE_NAME': workspaceProvider.selectedWorkspace.workspaceName,
             'PROJECT_ID': projID,
-            'PROJECT_NAME': projectProvider.projects
-                .firstWhere((element) => element['id'] == projID)['name'],
+            'PROJECT_NAME': PlaneCompat.projects[projID]?['name'],
             'ISSUE_ID': issueID
           },
           ref: refs);
@@ -234,10 +232,14 @@ class IssueProvider with ChangeNotifier {
             projID: projID,
           );
 
-      refs.read(ProviderList.issuesProvider).issuesResponse[refs
+      final issueIndex = refs
           .read(ProviderList.issuesProvider)
           .issuesResponse
-          .indexWhere((element) => element["id"] == issueID)] = issueDetails;
+          .indexWhere((element) => element["id"] == issueID);
+      if (issueIndex >= 0) {
+        refs.read(ProviderList.issuesProvider).issuesResponse[issueIndex] =
+            issueDetails;
+      }
 
       notifyListeners();
     } on DioException catch (e) {
@@ -319,7 +321,7 @@ class IssueProvider with ChangeNotifier {
         data: formData,
         options: Options(
           headers: {
-            'Authorization': 'Bearer ${Const.accessToken}',
+            'Cookie': Const.accessToken ?? '',
             'Content-Type': 'multipart/form-data',
           },
         ),
@@ -486,16 +488,18 @@ class IssueProvider with ChangeNotifier {
           value: data,
         );
       }
-      await cookieManager.setCookie(
-        url: baseWebUrl,
-        name: "accessToken",
-        value: Const.accessToken!,
-      );
-      await cookieManager.setCookie(
-        url: baseWebUrl,
-        name: "refreshToken",
-        value: Const.refreshToken!,
-      );
+      // Const.accessToken holds the session cookie header from sign-in,
+      // e.g. "session-id=abc"; the web app uses the same cookie.
+      for (final part in (Const.accessToken ?? '').split(';')) {
+        final index = part.indexOf('=');
+        if (index <= 0) continue;
+        await cookieManager.setCookie(
+          url: baseWebUrl,
+          name: part.substring(0, index).trim(),
+          value: part.substring(index + 1).trim(),
+          isSecure: baseWebUrl.scheme == 'https',
+        );
+      }
       // await cookieManager.getCookies(url: baseWebUrl).then((value) {
       //   log(value.toString());
       // });
@@ -597,63 +601,69 @@ class IssueProvider with ChangeNotifier {
       required ConsoleMessage msg,
       required PreviousScreen previousScreen}) async {
     log(msg.message);
-    if (msg.message.startsWith('link')) {
-      launchUrl(Uri.parse(msg.message.substring(5)));
-    } else if (msg.message.startsWith("cycle")) {
-      final Map data = json.decode(msg.message.substring(5));
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => CycleDetail(
-            from: previousScreen,
-            cycleId: data['cycle_id'],
-            projId: data['project_id'],
-            cycleName: data['cycle_name'],
+    // The full web app also logs to the console; ignore messages that are
+    // not the old mobile pages' JSON events.
+    try {
+      if (msg.message.startsWith('link')) {
+        launchUrl(Uri.parse(msg.message.substring(5)));
+      } else if (msg.message.startsWith("cycle")) {
+        final Map data = json.decode(msg.message.substring(5));
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => CycleDetail(
+              from: previousScreen,
+              cycleId: data['cycle_id'],
+              projId: data['project_id'],
+              cycleName: data['cycle_name'],
+            ),
           ),
-        ),
-      );
-    } else if (msg.message.startsWith("module")) {
-      final Map data = json.decode(msg.message.substring(6));
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => CycleDetail(
-            from: previousScreen,
-            fromModule: true,
-            moduleId: data['module_id'],
-            projId: data['project_id'],
-            moduleName: data['module_name'],
+        );
+      } else if (msg.message.startsWith("module")) {
+        final Map data = json.decode(msg.message.substring(6));
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => CycleDetail(
+              from: previousScreen,
+              fromModule: true,
+              moduleId: data['module_id'],
+              projId: data['project_id'],
+              moduleName: data['module_name'],
+            ),
           ),
-        ),
-      );
-    } else if (msg.message.startsWith("issue")) {
-      final Map data = json.decode(msg.message.substring(5));
-      Navigator.of(context).push(MaterialPageRoute(
-          builder: (_) => IssueDetail(
-                from: previousScreen,
-                appBarTitle: data['issue_identifier'],
-                projID: data['project_id'],
-                issueId: data['issue_id'],
-              )));
-    } else if (msg.message.startsWith("toast")) {
-      final Map data = json.decode(msg.message.substring(5));
+        );
+      } else if (msg.message.startsWith("issue")) {
+        final Map data = json.decode(msg.message.substring(5));
+        Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => IssueDetail(
+                  from: previousScreen,
+                  appBarTitle: data['issue_identifier'],
+                  projID: data['project_id'],
+                  issueId: data['issue_id'],
+                )));
+      } else if (msg.message.startsWith("toast")) {
+        final Map data = json.decode(msg.message.substring(5));
 
-      CustomToast.showToast(context,
-          message: data['message'],
-          toastType: data['type'] == 'success'
-              ? ToastType.success
-              : data['type'] == 'warning'
-                  ? ToastType.warning
-                  : ToastType.failure);
-    } else if (msg.message.startsWith("user")) {
-      Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (context) => UserProfileScreen(
-            userID: msg.message.substring(5),
+        CustomToast.showToast(context,
+            message: data['message'],
+            toastType: data['type'] == 'success'
+                ? ToastType.success
+                : data['type'] == 'warning'
+                    ? ToastType.warning
+                    : ToastType.failure);
+      } else if (msg.message.startsWith("user")) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => UserProfileScreen(
+              userID: msg.message.substring(5),
+            ),
           ),
-        ),
-      );
+        );
+      }
+    } catch (e) {
+      log('ignored web console message: $e');
     }
   }
 }

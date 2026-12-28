@@ -4,6 +4,7 @@ import 'dart:developer';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
+import 'package:plane/utils/plane_compat.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:plane/kanban/models/project_detail_model.dart';
 import 'package:plane/provider/provider_list.dart';
@@ -230,11 +231,14 @@ class ProjectsProvider extends ChangeNotifier {
     try {
       final response = await DioConfig().dioServe(
         hasAuth: true,
-        url: APIs.listProjects.replaceAll('\$SLUG', slug),
+        url: APIs.listProjectDetails.replaceAll('\$SLUG', slug),
         hasBody: false,
         httpMethod: HttpMethod.get,
       );
-      projects = response.data;
+      // /projects/ only returns a few fields on current servers;
+      // /projects/details/ has membership and favorites.
+      projects = PlaneCompat.projectList(response.data);
+      memberCount = 0;
       for (int i = 0; i < projects.length; i++) {
         if (projects[i]['is_member'] == true) {
           memberCount++;
@@ -243,8 +247,8 @@ class ProjectsProvider extends ChangeNotifier {
       getProjectState = StateEnum.success;
       notifyListeners();
       // log(response.data.toString());
-    } on DioException catch (e) {
-      log(e.error.toString());
+    } catch (e) {
+      log(e.toString());
       getProjectState = StateEnum.error;
       notifyListeners();
     }
@@ -281,9 +285,10 @@ class ProjectsProvider extends ChangeNotifier {
         // When all projects are added to favorites at the same time, last element will have index
         // out of range error becuase the project is removed and the last index wont be available untill
         // getProjects method called
-        starredProjects.add(response.data);
+        // Current servers answer 204 without a body.
+        if (response.data is Map) starredProjects.add(response.data);
       } else if (method == HttpMethod.get) {
-        starredProjects = response.data;
+        starredProjects = response.data is List ? response.data : [];
       } else {
         // projects.add(starredProjects.removeAt(index)['project_detail']);
       }
@@ -350,7 +355,17 @@ class ProjectsProvider extends ChangeNotifier {
         hasAuth: true,
         url: APIs.createProjects.replaceAll('\$SLUG', slug),
         hasBody: true,
-        data: data,
+        data: {
+          ...data,
+          // Current servers show logo_props; emoji/icon_prop are legacy.
+          'logo_props': PlaneCompat.logoProps(
+              emoji: data['emoji']?.toString(), iconProp: data['icon_prop']),
+          // Enable the project features like the web app does.
+          'cycle_view': data['cycle_view'] ?? true,
+          'module_view': data['module_view'] ?? true,
+          'issue_views_view': data['issue_views_view'] ?? true,
+          'page_view': data['page_view'] ?? true,
+        },
         httpMethod: HttpMethod.post,
       );
       postHogService(
@@ -367,13 +382,13 @@ class ProjectsProvider extends ChangeNotifier {
       createProjectState = StateEnum.success;
       notifyListeners();
       // log(response.data.toString());
-    } on DioException catch (e) {
+    } catch (e) {
       if (context != null) {
         CustomToast.showToast(context,
-            message: 'Identifier already exists', toastType: ToastType.failure);
+            message: PlaneCompat.errorMessage(e), toastType: ToastType.failure);
       }
 
-      log(e.error.toString());
+      log(e.toString());
       createProjectState = StateEnum.error;
       notifyListeners();
     }
@@ -412,7 +427,8 @@ class ProjectsProvider extends ChangeNotifier {
         httpMethod: HttpMethod.get,
       );
 
-      projectDetailModel = ProjectDetailModel.fromMap(response.data);
+      projectDetailModel =
+          ProjectDetailModel.fromMap(PlaneCompat.project(response.data));
       features[1]['show'] = projectDetailModel!.cycleView ?? true;
       features[2]['show'] = projectDetailModel!.moduleView ?? true;
       features[3]['show'] = projectDetailModel!.issueViewsView ?? true;
@@ -449,7 +465,8 @@ class ProjectsProvider extends ChangeNotifier {
           data: data);
       final defaultAssignee = projectDetailModel!.defaultAssignee;
       final projectLead = projectDetailModel!.projectLead;
-      projectDetailModel = ProjectDetailModel.fromMap(response.data);
+      projectDetailModel =
+          ProjectDetailModel.fromMap(PlaneCompat.project(response.data));
       projectDetailModel!.defaultAssignee = defaultAssignee;
       projectDetailModel!.projectLead = projectLead;
       final int index = currentProject["index"];
@@ -559,7 +576,7 @@ class ProjectsProvider extends ChangeNotifier {
         httpMethod: HttpMethod.get,
       );
 
-      projectMembers = response.data;
+      projectMembers = PlaneCompat.memberList(response.data);
       projectMembersState = StateEnum.success;
       notifyListeners();
     } on DioException catch (e) {

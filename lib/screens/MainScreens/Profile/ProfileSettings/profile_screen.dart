@@ -21,6 +21,7 @@ import 'package:plane/utils/enums.dart';
 
 import 'package:plane/widgets/custom_button.dart';
 import 'package:plane/screens/on_boarding/on_boarding_screen.dart';
+import 'package:plane/screens/on_boarding/server_url_screen.dart';
 import 'package:plane/widgets/custom_divider.dart';
 import 'package:plane/widgets/custom_text.dart';
 import 'package:plane/widgets/padding_widget.dart';
@@ -150,6 +151,23 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                 builder: (context) => const JoinWorkspaces(
                   fromOnboard: false,
                 ),
+              ),
+            );
+          }
+        },
+      ]
+    },
+    {
+      'menu': 'App Settings',
+      'items': [
+        {
+          'title': 'Server',
+          'icon': Icons.dns_outlined,
+          'onTap': (context) {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const ServerUrlScreen(changing: true),
               ),
             );
           }

@@ -1,3 +1,4 @@
+import 'package:plane/screens/on_boarding/server_url_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -679,6 +680,13 @@ class _OnBoardingScreenState extends ConsumerState<OnBoardingScreen> {
                   )),
               const SizedBox(
                 height: 20,
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16),
+                child: ServerInfoRow(),
+              ),
+              const SizedBox(
+                height: 12,
               ),
               Hero(
                 tag: 'button',

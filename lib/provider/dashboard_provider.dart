@@ -1,3 +1,4 @@
+import 'package:plane/utils/plane_compat.dart';
 import 'dart:developer';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -19,6 +20,9 @@ class DashBoardProvider extends ChangeNotifier {
   StateEnum getDashboardState = StateEnum.loading;
   StateEnum getIssuesClosedThisMonthState = StateEnum.loading;
   Map dashboardData = {};
+
+  /// Why the dashboard could not be loaded, shown instead of zero counts.
+  String? dashboardError;
   Map issuesClosedByMonth = {};
   int selectedMonthForissuesClosedByMonthWidget = DateTime.now().month;
   bool hideGithubBlock = false;
@@ -34,10 +38,12 @@ class DashBoardProvider extends ChangeNotifier {
 
       dashboardData = await dashboardService.getDashboardData(
           url: APIs.dashboard.replaceAll('\$SLUG', workspaceSlug));
+      dashboardError = null;
       getDashboardState = StateEnum.success;
       notifyListeners();
-    } on DioException catch (err) {
+    } catch (err) {
       log(err.toString());
+      dashboardError = PlaneCompat.errorMessage(err);
       getDashboardState = StateEnum.error;
       notifyListeners();
     }

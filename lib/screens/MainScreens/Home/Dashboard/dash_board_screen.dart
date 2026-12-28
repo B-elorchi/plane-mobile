@@ -123,6 +123,17 @@ class _DashBoardScreenState extends ConsumerState<DashBoardScreen> {
                             ? quichInfoWidget(
                                 context, themeProvider, dashboardProvider)
                             : Container(),
+                        if (dashboardProvider.dashboardError != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10),
+                            child: CustomText(
+                              'Could not load stats: ${dashboardProvider.dashboardError}',
+                              type: FontStyle.Small,
+                              maxLines: 4,
+                              textAlign: TextAlign.left,
+                              color: themeProvider.themeManager.textErrorColor,
+                            ),
+                          ),
                         const SizedBox(height: 20),
                         const ActivityGraphWidget(),
                         const SizedBox(height: 20),
